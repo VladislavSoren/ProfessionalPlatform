@@ -1,3 +1,4 @@
+import logging
 from celery import shared_task
 from django.contrib.auth.models import User
 
@@ -14,13 +15,15 @@ def notify_order_saved(order_pk, promocode, user_pk, projects_info_dict):
     # count total sum of order
     order_total_sum = sum(projects_info_dict.values())
 
-    message = get_template("email/order_updated.html").render({
-        "user": user,
-        "order_pk": order_pk,
-        "promocode": promocode,
-        "projects_info_dict": projects_info_dict,
-        "order_total_sum": order_total_sum,
-    })
+    message = get_template("email/order_updated.html").render(
+        {
+            "user": user,
+            "order_pk": order_pk,
+            "promocode": promocode,
+            "projects_info_dict": projects_info_dict,
+            "order_total_sum": order_total_sum,
+        }
+    )
     mail = EmailMessage(
         subject="Order confirmation",
         body=message,
@@ -31,7 +34,6 @@ def notify_order_saved(order_pk, promocode, user_pk, projects_info_dict):
     mail.content_subtype = "html"
     mail.send()
 
-    # write some task args for checking if the service is alive
-    path_file = f'shop_projects/notifications/order_{order_pk}.txt'
-    with open(path_file, 'w') as f:
-        f.write(f'{order_pk},{promocode}, {projects_info_dict}')
+    logging.getLogger(__name__).info(
+        "Уведомление по заказу отправлено", extra={"order_id": order_pk}
+    )

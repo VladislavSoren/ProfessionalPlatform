@@ -18,17 +18,17 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/4.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv('SECRET_KEY')
+SECRET_KEY = os.getenv("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = CONFIG_OBJECT.DEBUG
 
 ALLOWED_HOSTS = [
-    "127.0.0.1",
-    "0.0.0.0",
-    "10.100.100.200",
-    "109.201.65.62",
+    host.strip()
+    for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+    if host.strip()
 ]
+
 
 CSRF_TRUSTED_ORIGINS = CONFIG_OBJECT.CSRF_TRUSTED_ORIGINS
 
@@ -47,10 +47,8 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-
     "django_celery_results",
     "mail_templated",
-
     "auth_block.apps.AuthBlockConfig",
     "shop_projects.apps.ShopProjectsConfig",
     "my_projects.apps.MyProjectsConfig",
@@ -69,8 +67,10 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    "debug_toolbar.middleware.DebugToolbarMiddleware",
 ]
+
+if DEBUG:
+    MIDDLEWARE.append("debug_toolbar.middleware.DebugToolbarMiddleware")
 
 ROOT_URLCONF = "pro_platform.urls"
 
@@ -131,10 +131,8 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 
-if CONFIG_OBJECT.__name__ == 'DevelopmentConfigLocal':
-    STATICFILES_DIRS = (
-        BASE_DIR / "static",
-    )
+if CONFIG_OBJECT.__name__ == "DevelopmentConfigLocal":
+    STATICFILES_DIRS = (BASE_DIR / "static",)
 else:
     STATIC_ROOT = BASE_DIR / "static"
 
@@ -150,26 +148,15 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 
 # Production
-EMAIL_HOST = 'smtp.gmail.com'
-EMAIL_PORT = 587
-EMAIL_HOST_USER = "vlad224vlgu@gmail.com"
+EMAIL_HOST = os.getenv("EMAIL_HOST", CONFIG_OBJECT.EMAIL_HOST)
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "1025"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = CONFIG_OBJECT.EMAIL_HOST_PASSWORD
-EMAIL_USE_TLS = True
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "false").lower() == "true"
 EMAIL_USE_SSL = False
-# EMAIL_TIMEOUT = None
+EMAIL_TIMEOUT = 15
 
-if DEBUG:
-    pass
-    EMAIL_HOST_USER = None
-    EMAIL_HOST_PASSWORD = None
-    EMAIL_TIMEOUT = None
-
-    EMAIL_HOST = CONFIG_OBJECT.EMAIL_HOST
-    EMAIL_PORT = 1025
-    EMAIL_USE_TLS = False
-    EMAIL_USE_SSL = False
-
-EMAIL_ADMIN_ADDRESS = "soren@admin.com"
+EMAIL_ADMIN_ADDRESS = os.getenv("EMAIL_ADMIN_ADDRESS", "noreply@example.test")
 
 ########
 # Celery
@@ -181,13 +168,13 @@ CELERY_TASK_TIME_LIMIT = 15 * 60
 
 # backend
 CELERY_BROKER_URL = CONFIG_OBJECT.CELERY_BROKER_URL
-CELERY_RESULT_BACKEND = 'django-db'
-CELERY_CACHE_BACKEND = 'django-cache'
+CELERY_RESULT_BACKEND = "django-db"
+CELERY_CACHE_BACKEND = "django-cache"
 
 # ignore warning
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 
-LOGIN_URL = reverse_lazy('auth_block:login')
+LOGIN_URL = reverse_lazy("auth_block:login")
 
 # DJANGO_SETTINGS_MODULE=pro_platform.settings
 
@@ -196,7 +183,7 @@ LOGIN_URL = reverse_lazy('auth_block:login')
 ########
 
 # Base url to serve media files
-MEDIA_URL = '/media/'
+MEDIA_URL = "/media/"
 
 # Path where media is stored
-MEDIA_ROOT = os.path.join(BASE_DIR, 'media/')
+MEDIA_ROOT = os.path.join(BASE_DIR, "media/")

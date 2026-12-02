@@ -1,9 +1,5 @@
 from django.core.exceptions import ValidationError
 import cv2
-from django.core.files.base import ContentFile
-from django.core.files.storage import default_storage
-
-from pro_platform.settings import BASE_DIR
 
 
 def validate_max_file_size(max_limit_size_MB, value):
@@ -30,16 +26,26 @@ def validate_max_video_size(value):
 
 
 def validate_min_number_of_frames(value):
-    min_number_of_frames = 95
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
 
-    save_path_abs = BASE_DIR / 'media' / 'videos' / value.name
-    default_storage.save(save_path_abs, ContentFile(value.file.read()))
-    cap = cv2.VideoCapture(str(save_path_abs))
-    number_of_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-
-    if number_of_frames < min_number_of_frames:
-        raise ValidationError(
-            f"Number of frames: {number_of_frames} (min values is {min_number_of_frames}), try to load longer video"
-        )
-    else:
-        return value
+    minimum = 95
+    position = value.tell()
+    try:
+        with TemporaryDirectory(prefix="platform-video-") as directory:
+            path = Path(directory) / "input.mp4"
+            with path.open("wb") as output:
+                for chunk in value.chunks():
+                    output.write(chunk)
+            capture = cv2.VideoCapture(str(path))
+            try:
+                frames = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
+            finally:
+                capture.release()
+            if frames < minimum:
+                raise ValidationError(
+                    f"Number of frames: {frames} (min values is {minimum}), try to load longer video"
+                )
+    finally:
+        value.seek(position)
+    return value
