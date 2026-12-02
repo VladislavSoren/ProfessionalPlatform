@@ -1,68 +1,76 @@
-# Use postgres/example user/password credentials
-version: "3.9"
+x-app: &app
+  build: .
+  image: professional-platform:local
+  env_file: .env
+  environment:
+    CONFIG_CLASS: ProductionConfig
+    DB_HOST: pg
+  extra_hosts:
+    - host.docker.internal:host-gateway
 
 services:
-  web:
-    image: vladislavsoren/pro_platform
-    # build Dockerfile from root dir
-    build:
-      dockerfile: ./Dockerfile
-      context: ./
-#    restart: always
-    environment:
-      CONFIG_CLASS: ProductionConfig
-      SECRET_KEY: ${SECRET_KEY}
-    command: gunicorn pro_platform.wsgi:application --bind 0.0.0.0:8000
+  migrate:
+    <<: *app
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py collectstatic --noinput"]
     volumes:
-      - static_volume:/code/static
-      - media_volume:/code/media
-    expose:
-      - 8000
+      - static:/code/static
     depends_on:
-      - pg
-
+      pg:
+        condition: service_healthy
+  web:
+    <<: *app
+    expose:
+      - "8000"
+    volumes:
+      - media:/code/media
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
   nginx:
     build: ./nginx
-#    restart: always
     ports:
-      - ${NGINX_PORT}:80
+      - "${APP_PORT:-8000}:80"
     volumes:
-      - static_volume:/code/static
-      - media_volume:/code/media
+      - static:/code/static:ro
+      - media:/code/media:ro
     depends_on:
       - web
-
+  mailcatcher:
+    image: schickling/mailcatcher
+    ports:
+      - "127.0.0.1:1080:1080"
+  worker:
+    <<: *app
+    command: celery -A pro_platform worker -l INFO
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
   pg:
-    image: postgres
+    image: postgres:16-bookworm
     environment:
       POSTGRES_DB: ${DB_NAME}
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
-      PGDATA: /var/lib/postgresql/data/pgdata
-    ports:
-      - "${DB_PORT_OUT}:${DB_PORT}"
     volumes:
-      - db-data:/var/lib/postgresql/data/
-
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
   rabbitmq:
-    image: rabbitmq:3-management
+    image: rabbitmq:4-management
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBIT_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBIT_PASS}
-    ports:
-      - "5672:5672"
-      - "8080:15672"
-    volumes:
-      - rmq-data:/var/lib/rabbitmq
-
-  mailcatcher:
-    image: schickling/mailcatcher
-    ports:
-      - "1025:1025"
-      - "1080:1080"
-
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 volumes:
   db-data:
-  rmq-data:
-  static_volume:
-  media_volume:
+  static:
+  media:

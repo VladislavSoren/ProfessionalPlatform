@@ -1,50 +1,13 @@
 name: Tests
-
-on:
-  push:
-    branches: [ "master" ]
-  pull_request:
-    branches: [ "master" ]
-
-env:
-  SECRET_KEY: ${{ secrets.SECRET_KEY }}
-  SKIP_API_TESTS_ACTIONS: 1
-  DB_NAME: pro_platform
-  DB_USER: soren
-  DB_PASSWORD: pass123
-  DB_PORT_OUT: 9999
-
+on: [push, pull_request]
 jobs:
-  build:
-
+  checks:
     runs-on: ubuntu-latest
-    strategy:
-      max-parallel: 4
-      matrix:
-        python-version: ["3.10"]
-
-    services:
-      db:
-        image: postgres
-        env:
-          POSTGRES_DB: pro_platform
-          POSTGRES_USER: soren
-          POSTGRES_PASSWORD: pass123
-        ports:
-          - 9999:5432
-
     steps:
-    - uses: actions/checkout@v3
-    - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v3
-      with:
-        python-version: ${{ matrix.python-version }}
-    - name: Install Dependencies
-      run: |
-        pip install --upgrade pip "poetry==1.5.1"
-        poetry config virtualenvs.create false --local
-        poetry install --no-ansi
-    - name: Run Tests
-      working-directory: ./pro_platform
-      run: |
-        python manage.py test
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install poetry==2.2.1
+      - run: poetry install --no-root --no-interaction
+      - run: poetry run make check

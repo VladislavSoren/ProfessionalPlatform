@@ -1,10 +1,6 @@
-#!/bin/bash
-
-echo "Run migrations"
-python manage.py migrate
-
-echo "fill db prepared data"
-python manage.py loaddata shop_projects/fixtures/users.json
-python manage.py loaddata shop_projects/fixtures/all_data.json
-
+#!/bin/sh
+set -eu
+if [ "${RUN_MIGRATIONS:-0}" = "1" ]; then
+    python manage.py migrate --noinput
+fi
 exec "$@"
